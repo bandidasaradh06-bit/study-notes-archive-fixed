@@ -1,0 +1,6 @@
+{
+  "name": "FolioDesk — Student Notes & Exam Archive",
+  "description": "Curated academic notes, past exam papers, and university syllabi with real-time search, PDF downloads, checkout, and an owner-protected admin studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

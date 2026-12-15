@@ -1,0 +1,287 @@
+{
+  "entities": {
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "A published or draft academic study resource such as subject notes, past exam paper, syllabus, or study guide.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Title of the study material."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Academic subject or department."
+        },
+        "courseCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Za-z0-9\\-\\s]+$",
+          "description": "Course identifier such as CS-301."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Subject Notes", "Exam Papers", "Syllabus", "Study Guides"],
+          "description": "Primary catalog category."
+        },
+        "semester": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Semester or term label."
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "description": "Academic year string."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1200,
+          "description": "Concise overview of covered chapters or exam scope."
+        },
+        "topics": {
+          "type": "array",
+          "description": "Up to 10 core chapter or syllabus topics."
+        },
+        "priceCents": {
+          "type": "integer",
+          "description": "Price in USD cents (0 for free downloads, max 100000)."
+        },
+        "pageCount": {
+          "type": "integer",
+          "description": "Total pages in the PDF document."
+        },
+        "pdfFileId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Server PDF storage identifier."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 180,
+          "description": "Original downloadable PDF filename."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "File size in bytes."
+        },
+        "coverVariant": {
+          "type": "string",
+          "enum": ["notes", "exam", "syllabus", "guide"],
+          "description": "Visual editorial cover slot variant."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Author or faculty curator name."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the owner who created this note."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether the note is visible to students."
+        },
+        "downloadsCount": {
+          "type": "integer",
+          "description": "Number of downloads recorded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "subject",
+        "courseCode",
+        "category",
+        "semester",
+        "academicYear",
+        "summary",
+        "topics",
+        "priceCents",
+        "pageCount",
+        "pdfFileId",
+        "fileName",
+        "fileSizeBytes",
+        "coverVariant",
+        "authorName",
+        "ownerId",
+        "isPublished",
+        "downloadsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated student profile containing PII restricted strictly to the owner or admin.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the student."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Student email address (if signed in via Google)."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Student phone number (if signed in via Phone OTP)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student"],
+          "description": "Immutable student role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile update server timestamp."
+        }
+      },
+      "required": ["displayName", "role", "createdAt", "updatedAt"]
+    },
+    "PurchaseRecord": {
+      "title": "PurchaseRecord",
+      "description": "Verified payment record unlocking PDF download access for a specific student and study note.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated student UID."
+        },
+        "noteId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced StudyNote document ID."
+        },
+        "noteTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Snapshot title of purchased study note."
+        },
+        "pdfFileId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced PDF file identifier."
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Paid amount in USD cents."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["UPI", "Card", "Campus Wallet", "Free"],
+          "description": "Payment method used."
+        },
+        "transactionRef": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Server-generated payment reference ID."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"],
+          "description": "Terminal purchase status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "noteId",
+        "noteTitle",
+        "pdfFileId",
+        "amountCents",
+        "paymentMethod",
+        "transactionRef",
+        "status",
+        "createdAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized owner/admin registry record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "Admin email address."
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin was added."
+        }
+      },
+      "required": ["email", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Catalog of study notes, exam papers, syllabi, and study guides. Publicly readable when published; writable only by owner/admin."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile documents containing PII, readable and writable only by the profile owner or admin."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/PurchaseRecord" },
+      "description": "Student PDF purchase records scoped to userId or admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Trusted admin allowlist managed exclusively by admins."
+    }
+  }
+}

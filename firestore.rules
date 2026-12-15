@@ -1,0 +1,232 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'phone'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'bandidasaradh31@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints (Synchronized with firebase-blueprint.json) ---
+    function isValidStudyNote(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 80 &&
+        data.courseCode is string && data.courseCode.size() >= 2 && data.courseCode.size() <= 24 &&
+        data.courseCode.matches('^[A-Za-z0-9\\-\\s]+$') &&
+        data.category in ['Subject Notes', 'Exam Papers', 'Syllabus', 'Study Guides'] &&
+        data.semester is string && data.semester.size() >= 2 && data.semester.size() <= 40 &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 16 &&
+        data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 1200 &&
+        data.topics is list && data.topics.size() >= 1 && data.topics.size() <= 10 &&
+        data.topics[0] is string && data.topics[0].size() >= 1 && data.topics[0].size() <= 120 &&
+        data.priceCents is int && data.priceCents >= 0 && data.priceCents <= 100000 &&
+        data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 2000 &&
+        data.pdfFileId is string && data.pdfFileId.size() >= 3 && data.pdfFileId.size() <= 128 &&
+        data.pdfFileId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.fileName is string && data.fileName.size() >= 5 && data.fileName.size() <= 180 &&
+        data.fileSizeBytes is int && data.fileSizeBytes >= 1024 && data.fileSizeBytes <= 20000000 &&
+        data.coverVariant in ['notes', 'exam', 'syllabus', 'guide'] &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        isValidId(data.ownerId) &&
+        data.isPublished is bool &&
+        data.downloadsCount is int && data.downloadsCount >= 0 && data.downloadsCount <= 10000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 180)) &&
+        (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 32)) &&
+        data.role == 'student' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPurchaseRecord(data) {
+      return isValidId(data.userId) &&
+        isValidId(data.noteId) &&
+        data.noteTitle is string && data.noteTitle.size() >= 2 && data.noteTitle.size() <= 160 &&
+        data.pdfFileId is string && data.pdfFileId.size() >= 3 && data.pdfFileId.size() <= 128 &&
+        data.pdfFileId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.amountCents is int && data.amountCents >= 0 && data.amountCents <= 100000 &&
+        data.paymentMethod in ['UPI', 'Card', 'Campus Wallet', 'Free'] &&
+        data.transactionRef is string && data.transactionRef.size() >= 6 && data.transactionRef.size() <= 64 &&
+        data.transactionRef.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.status == 'completed' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.addedAt is timestamp;
+    }
+
+    // --- Collection 1: /notes/{noteId} ---
+    match /notes/{noteId} {
+      allow get: if isValidId(noteId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(noteId) &&
+        isValidStudyNote(incoming()) &&
+        incoming().keys().hasAll([
+          'title', 'subject', 'courseCode', 'category', 'semester', 'academicYear',
+          'summary', 'topics', 'priceCents', 'pageCount', 'pdfFileId', 'fileName',
+          'fileSizeBytes', 'coverVariant', 'authorName', 'ownerId', 'isPublished',
+          'downloadsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'title', 'subject', 'courseCode', 'category', 'semester', 'academicYear',
+          'summary', 'topics', 'priceCents', 'pageCount', 'pdfFileId', 'fileName',
+          'fileSizeBytes', 'coverVariant', 'authorName', 'ownerId', 'isPublished',
+          'downloadsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(noteId) &&
+        isValidStudyNote(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() && (
+          // Action: Edit full note metadata
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subject', 'courseCode', 'category', 'semester', 'academicYear',
+            'summary', 'topics', 'priceCents', 'pageCount', 'pdfFileId', 'fileName',
+            'fileSizeBytes', 'coverVariant', 'authorName', 'isPublished', 'updatedAt'
+          ]) ||
+          // Action: Toggle visibility
+          incoming().diff(existing()).affectedKeys().hasOnly(['isPublished', 'updatedAt'])
+        );
+
+      allow delete: if isSignedIn() && isValidId(noteId) && isAdmin();
+    }
+
+    // --- Collection 2: /users/{userId} (Strict PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().keys().hasAll(['displayName', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['displayName', 'email', 'phoneNumber', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().role == 'student' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Student updates own profile contact details
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phoneNumber', 'updatedAt'])) ||
+          // Admin override
+          isAdmin()
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && isAdmin();
+    }
+
+    // --- Collection 3: /purchases/{purchaseId} ---
+    match /purchases/{purchaseId} {
+      allow get: if isSignedIn() && isValidId(purchaseId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(purchaseId) &&
+        isValidPurchaseRecord(incoming()) &&
+        incoming().keys().hasAll([
+          'userId', 'noteId', 'noteTitle', 'pdfFileId', 'amountCents',
+          'paymentMethod', 'transactionRef', 'status', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'noteId', 'noteTitle', 'pdfFileId', 'amountCents',
+          'paymentMethod', 'transactionRef', 'status', 'createdAt'
+        ]) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'completed' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/notes/$(incoming().noteId));
+
+      allow update: if isSignedIn() &&
+        isValidId(purchaseId) &&
+        isValidPurchaseRecord(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().noteId == existing().noteId &&
+        incoming().createdAt == existing().createdAt &&
+        // Terminal state lock: completed purchases can only be corrected by Admin
+        (existing().status != 'completed' || isAdmin()) &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['noteTitle', 'paymentMethod', 'transactionRef', 'status']);
+
+      allow delete: if isSignedIn() && isValidId(purchaseId) && isAdmin();
+    }
+
+    // --- Collection 4: /admins/{adminId} ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(adminId) &&
+        isValidAdminMember(incoming()) &&
+        incoming().keys().hasAll(['email', 'addedAt']) &&
+        incoming().keys().hasOnly(['email', 'addedAt']) &&
+        incoming().addedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(adminId) &&
+        isValidAdminMember(incoming()) &&
+        incoming().addedAt == existing().addedAt &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+
+      allow delete: if isSignedIn() && isValidId(adminId) && isAdmin();
+    }
+  }
+}
